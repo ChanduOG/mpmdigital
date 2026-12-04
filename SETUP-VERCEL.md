@@ -4,7 +4,7 @@ MPM Digital is **two separate apps** built from the same GitHub repo:
 
 | App | What it is | Vercel project | Address (example) |
 |---|---|---|---|
-| **Shop** | what customers see | `mpmdigital` (you already have this) | https://mpmdigital.vercel.app |
+| **Shop** | what customers see | `mpmdigital` (you already have this) | https://mpmdigital.co.za |
 | **Back office** | your admin: orders, stock, finances, everything | a **new** project, e.g. `mpm-admin` | https://mpm-admin.vercel.app |
 
 Both use the **same Turso database**, so an order placed in the shop appears in the back office instantly.
@@ -33,7 +33,7 @@ In **mpmdigital → Settings → Environment Variables**, add:
 | `APP_ROLE` | `store` |
 
 Then **Deployments → ⋯ (latest) → Redeploy**.
-Check **https://mpmdigital.vercel.app/api/health**: it should say `"app":"store","database":"connected"`.
+Check **https://mpmdigital.co.za/api/health**: it should say `"app":"store","database":"connected"`.
 
 ## Part 3: Create the back-office project
 
@@ -48,7 +48,7 @@ Check **https://mpmdigital.vercel.app/api/health**: it should say `"app":"store"
 | `APP_ROLE` | `admin` |
 | `ADMIN_EMAIL` | the email you'll sign in with |
 | `ADMIN_PASSWORD` | a strong password, **10+ characters** |
-| `STORE_URL` | `https://mpmdigital.vercel.app` (your shop's address) |
+| `STORE_URL` | `https://mpmdigital.co.za` (your shop's address) |
 
 6. Click **Deploy**.
 
@@ -70,9 +70,9 @@ Check **https://mpmdigital.vercel.app/api/health**: it should say `"app":"store"
 4. **Products:** check prices, add your cost prices (for profit reports), upload real photos.
 5. Place a small test order in the shop → it appears under **Orders** → **Refund** it (stock goes back).
 
-## Optional: your own domain
+## Your domain
 
-- Shop: **mpmdigital → Settings → Domains** → add e.g. `mpmdigital.co.za`.
+- Shop: **mpmdigital → Settings → Domains** → add `mpmdigital.co.za` and `www.mpmdigital.co.za` (point the DNS records Vercel shows you at your domain registrar).
 - Back office: **mpm-admin → Settings → Domains** → add e.g. `admin.mpmdigital.co.za`.
 - Then update `STORE_URL` in the admin project and redeploy.
 
