@@ -449,7 +449,8 @@ function register(route) {
   route("GET", "/api/admin/settings", async (ctx) => {
     requireAdmin(ctx);
     const { analyticsSalt, ...st } = await settingsStore.getSettings(true);
-    return { settings: st, gateways: { card: !!process.env.CARD_GATEWAY, instantEft: !!process.env.INSTANT_EFT_GATEWAY, blob: !!process.env.BLOB_READ_WRITE_TOKEN } };
+    const g = require("./payments").gateway();
+    return { settings: st, gateways: { payfast: g.payfast, sandbox: g.sandbox, blob: !!process.env.BLOB_READ_WRITE_TOKEN } };
   });
   route("PUT", "/api/admin/settings", async (ctx) => {
     requireAdmin(ctx);

@@ -20,16 +20,24 @@ const { routes, route } = createRouter();
 const STATIC_DIR = path.join(__dirname, "..", "dist", ROLE);
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
 
+// Ad conversion tags (Meta, Google, TikTok) and the PayFast payment page are allowed for the shop.
+const ADS = {
+  script: "https://connect.facebook.net https://www.googletagmanager.com https://analytics.tiktok.com",
+  connect: "https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.google.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://analytics.tiktok.com https://*.tiktok.com",
+  img: "https://www.facebook.com https://*.google-analytics.com https://www.googletagmanager.com https://www.google.com https://www.google.co.za https://googleads.g.doubleclick.net https://www.googleadservices.com https://analytics.tiktok.com",
+  form: "https://www.payfast.co.za https://sandbox.payfast.co.za",
+};
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' https://cdn.jsdelivr.net",
+  "script-src 'self' https://cdn.jsdelivr.net" + (ROLE === "store" ? " " + ADS.script : ""),
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com" + (ROLE === "admin" && process.env.STORE_URL ? " " + process.env.STORE_URL : ""),
-  "connect-src 'self'",
+  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com" + (ROLE === "admin" && process.env.STORE_URL ? " " + process.env.STORE_URL : " " + ADS.img),
+  "connect-src 'self'" + (ROLE === "store" ? " " + ADS.connect : ""),
+  "frame-src https://www.googletagmanager.com https://td.doubleclick.net https://www.facebook.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  "form-action 'self'" + (ROLE === "store" ? " " + ADS.form : ""),
 ].join("; ");
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -46,6 +54,8 @@ function send(res, status, body, headers = {}) {
   res.end(isJson ? JSON.stringify(body) : body);
 }
 
+const isForm = (req) => /application\/x-www-form-urlencoded/i.test(String(req.headers["content-type"] || ""));
+
 async function readBody(req, limit) {
   // On Vercel the platform has already read the body; use its parsed value.
   if (store.ON_VERCEL && "body" in req) {
@@ -53,7 +63,7 @@ async function readBody(req, limit) {
     try { b = req.body; } catch { throw new HttpError(400, "Invalid JSON"); }
     if (b == null || b === "") return {};
     if (Buffer.isBuffer(b)) b = b.toString("utf8");
-    if (typeof b === "string") { try { return JSON.parse(b); } catch { throw new HttpError(400, "Invalid JSON"); } }
+    if (typeof b === "string") { if (isForm(req)) return Object.fromEntries(new URLSearchParams(b)); try { return JSON.parse(b); } catch { throw new HttpError(400, "Invalid JSON"); } }
     return b;
   }
   return new Promise((resolve, reject) => {
@@ -61,7 +71,9 @@ async function readBody(req, limit) {
     req.on("data", (c) => { size += c.length; if (size > limit) { reject(new HttpError(413, "Request too large")); req.destroy(); } else chunks.push(c); });
     req.on("end", () => {
       if (!chunks.length) return resolve({});
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); } catch { reject(new HttpError(400, "Invalid JSON")); }
+      const text = Buffer.concat(chunks).toString("utf8");
+      if (isForm(req)) return resolve(Object.fromEntries(new URLSearchParams(text)));   // e.g. PayFast ITN
+      try { resolve(JSON.parse(text)); } catch { reject(new HttpError(400, "Invalid JSON")); }
     });
     req.on("error", reject);
   });

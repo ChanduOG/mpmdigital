@@ -30,6 +30,8 @@ function register(route) {
         announcement: st.announcement,
         store: { name: st.store.name, email: st.store.email, phone: st.store.phone, whatsapp: st.store.whatsapp },
         delivery: { collectEnabled: !!st.delivery.collectEnabled, collectAddress: st.delivery.collectAddress, collectNote: st.delivery.collectNote, eta: st.delivery.eta },
+        tracking: st.tracking,
+        offer: st.offer && st.offer.enabled && st.offer.code ? st.offer : { enabled: false },
         preview: store.readOnly(),
         trade,
         tradeStatus: user ? user.trade_status : "none",
@@ -101,6 +103,19 @@ function register(route) {
   }, { allowReadOnly: true });
 
   route("POST", "/api/orders", (ctx) => { rateLimit(ctx.req, "orders", 30, 10 * 60e3); return createOrder(ctx); });
+
+  // Let a shopper retry an online payment for an unpaid order (needs the order email as proof).
+  route("POST", "/api/orders/:ref/pay", async (ctx) => {
+    rateLimit(ctx.req, "repay", 20, 10 * 60e3);
+    const o = await db.get("SELECT * FROM orders WHERE ref = ? AND type = 'order'", str(ctx.params.ref, 30));
+    const email = str(ctx.body.email, 160).toLowerCase();
+    let cust = {}; try { cust = JSON.parse(o ? o.customer : "{}"); } catch { /* ignore */ }
+    if (!o || !email || cust.email !== email) throw new HttpError(404, "We couldn't find that order.");
+    if (o.payment_status === "paid") throw bad("This order has already been paid.");
+    const m = payments.methods[o.payment_method];
+    if (!m || !m.online || !m.enabled(ctx.settings)) throw bad("Online payment isn't available for this order.");
+    return { payment: await m.start({ id: o.id, ref: o.ref, type: "order", total: o.total, customer: cust, items: [] }, { user: ctx.user, settings: ctx.settings, req: ctx.req }) };
+  });
 
   /* ---- trade applications & newsletter ---- */
   route("POST", "/api/trade-applications", async (ctx) => {
@@ -252,7 +267,7 @@ async function createOrder(ctx) {
 
   notify("order.created", { ...order, customer });
   if (type === "order") await analytics.record(ctx.req, { type: "order", path: "/checkout", mode }, user);
-  let payment = type === "order" ? payments.methods[payMethod].start(order, { user, settings: st }) : { type: "none" };
+  let payment = type === "order" ? await payments.methods[payMethod].start({ ...order, customer, items: q.items }, { user, settings: st, req: ctx.req }) : { type: "none" };
   if (type === "order" && q.collect) payment = { ...payment, collect: { address: st.delivery.collectAddress, note: st.delivery.collectNote } };
   return {
     ref, type, status, totals: t, deliveryMethod: q.collect ? "collect" : "courier",

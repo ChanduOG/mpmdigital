@@ -20,13 +20,17 @@ const DEFAULTS = () => ({
     eta: "2–4 business days in main centres, 3–6 in regional areas",
   },
   tiers: P.DEFAULTS.tiers.map(({ min, off, name }) => ({ min, off, name })),
-  payments: { eft: true, account: true },
+  payments: { eft: true, account: false },
   announcement: [
-    "Free delivery on home orders over R750",
-    "Trade accounts: wholesale prices by the case",
-    "Dispatch within 48 hours, nationwide",
-    "Direct from trusted suppliers",
+    "Free delivery on orders over R750",
+    "Dispatched within 48 hours, nationwide",
+    "Secure online checkout",
+    "Easy 14-day returns",
   ],
+  // Ad conversion tracking (Admin → Settings → Marketing & tracking)
+  tracking: { metaPixelId: "", ga4Id: "", googleAdsId: "", googleAdsLabel: "", tiktokPixelId: "" },
+  // Email sign-up pop-up with a welcome discount code (create the code under Discount codes first)
+  offer: { enabled: false, code: "", headline: "10% off your first order", text: "Join our list for new arrivals and members-only deals. Unsubscribe any time." },
 });
 const KEYS = Object.keys(DEFAULTS());
 
@@ -77,6 +81,21 @@ async function saveSettings(patch) {
     next.tiers[0].min = 1;
   }
   if (patch.payments) next.payments = { eft: !!patch.payments.eft, account: !!patch.payments.account };
+  if (patch.tracking) {
+    const t = patch.tracking, chk = (v, re, label) => { const x = s(v, 60).replace(/\s+/g, ""); if (x && !re.test(x)) throw Object.assign(new Error(`${label} doesn't look right. Check it and try again.`), { status: 400 }); return x; };
+    next.tracking = {
+      metaPixelId: chk(t.metaPixelId, /^\d{8,20}$/, "The Meta Pixel ID (numbers only)"),
+      ga4Id: chk(String(t.ga4Id || "").toUpperCase(), /^G-[A-Z0-9]{4,16}$/, "The Google Analytics ID (starts with G-)"),
+      googleAdsId: chk(String(t.googleAdsId || "").toUpperCase(), /^AW-\d{6,16}$/, "The Google Ads ID (starts with AW-)"),
+      googleAdsLabel: chk(t.googleAdsLabel, /^[\w-]{4,40}$/, "The Google Ads conversion label"),
+      tiktokPixelId: chk(String(t.tiktokPixelId || "").toUpperCase(), /^[A-Z0-9]{12,30}$/, "The TikTok Pixel ID"),
+    };
+  }
+  if (patch.offer) {
+    const code = s(patch.offer.code, 40).toUpperCase().replace(/\s+/g, "");
+    if (patch.offer.enabled && !code) throw Object.assign(new Error("Add the discount code to give away before switching the pop-up on."), { status: 400 });
+    next.offer = { enabled: !!patch.offer.enabled, code, headline: s(patch.offer.headline, 70) || "10% off your first order", text: s(patch.offer.text, 160) };
+  }
   if (patch.announcement) next.announcement = (Array.isArray(patch.announcement) ? patch.announcement : []).map((x) => s(x, 90)).filter(Boolean).slice(0, 6);
   for (const [k, v] of Object.entries(next)) {
     await db.run("INSERT INTO settings (key, value, updated_at) VALUES (?,?,datetime('now')) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at", k, JSON.stringify(v));

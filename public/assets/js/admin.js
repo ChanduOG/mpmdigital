@@ -648,7 +648,7 @@
             <button class="btn btn-primary btn-sm" type="submit">Save bank details</button></form>
 
           <form class="panel pad" data-sec="delivery"><h2 class="flat">Delivery</h2><div class="fields">
-            ${f("homeFreeDelivery", "Home orders: free delivery from (R, incl. VAT)", st.delivery.homeFreeDelivery, 'type="number" min="0" step="1"')}${f("homeDeliveryFee", "Home orders: delivery fee (R, incl. VAT)", st.delivery.homeDeliveryFee, 'type="number" min="0" step="0.01"')}
+            ${f("homeFreeDelivery", "Free delivery from (R, incl. VAT)", st.delivery.homeFreeDelivery, 'type="number" min="0" step="1"')}${f("homeDeliveryFee", "Delivery fee below that (R, incl. VAT)", st.delivery.homeDeliveryFee, 'type="number" min="0" step="0.01"')}
             ${f("bizFreeDelivery", "Trade orders: free delivery from (R, excl. VAT)", st.delivery.bizFreeDelivery, 'type="number" min="0" step="1"')}${f("bizDeliveryFee", "Trade orders: delivery fee (R, excl. VAT)", st.delivery.bizDeliveryFee, 'type="number" min="0" step="0.01"')}
             <div class="field full"><label>Delivery time shown at checkout</label><input class="input" name="eta" value="${esc(st.delivery.eta || "")}"></div>
             <div class="field full"><label class="check"><input type="checkbox" name="collectEnabled" ${st.delivery.collectEnabled ? "checked" : ""}> Let customers collect for free</label></div>
@@ -661,10 +661,25 @@
             <div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" id="addTier">+ Add tier</button><button class="btn btn-primary btn-sm" type="submit">Save discounts</button></div></form>
 
           <form class="panel pad" data-sec="payments"><h2 class="flat">Payment methods</h2>
-            <label class="check"><input type="checkbox" name="eft" ${st.payments.eft ? "checked" : ""}> EFT / bank transfer</label>
+            <div class="gw"><div><span class="dot ${gateways.payfast ? "ok" : ""}"></span>PayFast (card, Instant EFT, SnapScan): ${gateways.payfast ? (gateways.sandbox ? "connected in <b>test mode</b> (sandbox)" : "connected") : "not connected yet. Add PAYFAST_MERCHANT_ID, PAYFAST_MERCHANT_KEY and PAYFAST_PASSPHRASE in Vercel"}</div><div><span class="dot ${gateways.blob ? "ok" : ""}"></span>Photo storage (Vercel Blob): ${gateways.blob ? "connected" : "not connected (uploads only work locally)"}</div></div>
+            <label class="check"><input type="checkbox" name="eft" ${st.payments.eft ? "checked" : ""}> EFT / bank transfer (shows your bank details after the order)</label>
             <label class="check"><input type="checkbox" name="account" ${st.payments.account ? "checked" : ""}> 30-day account (approved trade customers only)</label>
-            <div class="gw"><div><span class="dot ${gateways.card ? "ok" : ""}"></span>Card payments: ${gateways.card ? "connected" : "not connected yet"}</div><div><span class="dot ${gateways.instantEft ? "ok" : ""}"></span>Instant EFT: ${gateways.instantEft ? "connected" : "not connected yet"}</div><div><span class="dot ${gateways.blob ? "ok" : ""}"></span>Photo storage (Vercel Blob): ${gateways.blob ? "connected" : "not connected (uploads only work locally)"}</div></div>
             <button class="btn btn-primary btn-sm" type="submit">Save payment methods</button></form>
+
+          <form class="panel pad" data-sec="tracking"><h2 class="flat">Marketing &amp; tracking</h2><p class="form-hint">Paste the IDs from your ad accounts and the shop reports page views, product views, add to cart, checkout and purchases (with order value) to them. Tags load only after a shopper accepts cookies.</p><div class="fields">
+            ${f("metaPixelId", "Meta (Facebook &amp; Instagram) Pixel ID", st.tracking.metaPixelId, 'inputmode="numeric" placeholder="e.g. 123456789012345"')}
+            ${f("tiktokPixelId", "TikTok Pixel ID", st.tracking.tiktokPixelId, 'placeholder="e.g. C1ABCDEF2GHIJK3LMNOP"')}
+            ${f("ga4Id", "Google Analytics 4 measurement ID", st.tracking.ga4Id, 'placeholder="G-XXXXXXXXXX"')}
+            ${f("googleAdsId", "Google Ads conversion ID", st.tracking.googleAdsId, 'placeholder="AW-123456789"')}
+            <div class="field full"><label>Google Ads purchase conversion label</label><input class="input" name="googleAdsLabel" value="${esc(st.tracking.googleAdsLabel || "")}" placeholder="e.g. AbC-D_efG-h12_34-567"></div></div>
+            <button class="btn btn-primary btn-sm" type="submit">Save tracking</button></form>
+
+          <form class="panel pad" data-sec="offer"><h2 class="flat">Welcome offer pop-up</h2><p class="form-hint">Shows new visitors an email sign-up after 30 seconds (or when they're about to leave) and gives them a discount code. Create the code under <b>Discount codes</b> first. You can also add <code>?code=YOURCODE</code> to ad links to apply a code automatically.</p><div class="fields">
+            <div class="field full"><label class="check"><input type="checkbox" name="enabled" ${st.offer.enabled ? "checked" : ""}> Show the welcome pop-up</label></div>
+            ${f("code", "Discount code to give away", st.offer.code, 'placeholder="WELCOME10" style="text-transform:uppercase"')}
+            ${f("headline", "Headline", st.offer.headline, 'maxlength="70"')}
+            <div class="field full"><label>Text</label><input class="input" name="text" value="${esc(st.offer.text || "")}" maxlength="160"></div></div>
+            <button class="btn btn-primary btn-sm" type="submit">Save pop-up</button></form>
 
           <form class="panel pad" data-sec="announcement"><h2 class="flat">Announcement bar</h2><p class="form-hint">The scrolling messages at the very top of the shop (up to 6).</p>
             <div class="specs-edit" id="ann">${[...st.announcement, "", ""].slice(0, Math.max(6, st.announcement.length)).slice(0, 6).map((a) => `<input class="input" name="ann" value="${esc(a)}" maxlength="90" placeholder="e.g. Free delivery over R750">`).join("")}</div>
@@ -680,6 +695,7 @@
         else if (sec === "payments") body = { payments: { eft: !!form.eft.checked, account: !!form.account.checked } };
         else if (sec === "announcement") body = { announcement: $$("[name=ann]", form).map((i) => i.value) };
         else if (sec === "delivery") body = { delivery: { ...fd, collectEnabled: !!form.collectEnabled.checked } };
+        else if (sec === "offer") body = { offer: { ...fd, enabled: !!form.enabled.checked } };
         else body = { [sec]: fd };
         try { const r = await api("/api/admin/settings", { method: "PUT", body }); storeSettings = r.settings; toast("Saved. The shop will update within about 20 seconds."); if (sec === "tiers") settings(); }
         catch (err) { toast(err.message); }
